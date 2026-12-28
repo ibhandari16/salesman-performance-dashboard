@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Salesman Performance Dashboard</title>
+  <!-- Excel reading library (SheetJS) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-light: #dbeafe;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --success: #16a34a;
+      --warning: #d97706;
+      --danger: #dc2626;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+      line-height: 1.4;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    /* Header */
+    .header {
+      background: var(--card);
+      padding: 18px 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .header h1 {
+      font-size: 1.35rem;
+      color: var(--primary);
+    }
+
+    .header p {
+      font-size: 0.88rem;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .tab-btn {
+      padding: 10px 18px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .tab-btn.disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Upload Button */
+    .upload-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .upload-label:hover { opacity: 0.92; }
+    #excelFile { display: none; }
+
+    /* Controls Bar */
+    .controls {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      align-items: end;
+    }
+
+    .control-group label {
+      display: block;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+      text-transform: uppercase;
+    }
+
+    .control-group input,
+    .control-group select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+
+    /* Alerts */
+    .alert {
+      padding: 12px 16px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .alert.warning {
+      background: #fef3c7;
+      color: #92400e;
+      border: 1px solid #fcd34d;
+      display: block;
+    }
+
+    /* Table Card */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .badge {
+      font-size: 0.75rem;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: var(--primary-light);
+      color: var(--primary);
+      font-weight: 600;
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 0.9rem;
+    }
+
+    th, td {
+      padding: 10px 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f8fafc;
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    tr:hover td { background: #f8fafc; }
+
+    .salesman-name { font-weight: 600; color: var(--text); }
+    .salesman-code { font-size: 0.8rem; color: var(--muted); }
+
+    /* Progress Bar */
+    .progress-wrap {
+      min-width: 120px;
+    }
+    .progress-text {
+      font-size: 0.82rem;
+      font-weight: 600;
+      margin-bottom: 4px;
+      text-align: right;
+    }
+    .progress-bar {
+      width: 100%;
+      height: 7px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+    }
+    .fill-good { background: var(--success); }
+    .fill-mid { background: var(--warning); }
+    .fill-low { background: var(--danger); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+
+    .wholesale-box {
+      border-left: 4px solid var(--primary);
+    }
+
+    @media (max-width: 640px) {
+      body { padding: 10px; }
+      .header h1 { font-size: 1.15rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <div class="header">
+      <div>
+        <h1>Salesman Performance Dashboard</h1>
+        <p id="fileStatus">Koi Excel file upload nahi hui hai. Shuru karne ke liye file chunein.</p>
+      </div>
+      <div>
+        <label for="excelFile" class="upload-label">
+          &#128194; Upload Excel (.xlsx / .xls)
+        </label>
+        <input type="file" id="excelFile" accept=".xlsx,.xls" />
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab-btn active">Tab 1: All Salesmen Performance</button>
+      <button class="tab-btn disabled" title="Tab 1 complete hone ke baad banega">Tab 2: Individual Salesman (Coming Soon)</button>
+    </div>
+
+    <!-- Alert Area -->
+    <div id="alertBox" class="alert"></div>
+
+    <!-- Controls: Target Dropdown, Search, Sort -->
+    <div id="controlsSection" class="controls" style="display: none;">
+      <div class="control-group">
+        <label for="targetSlab">Target Selection</label>
+        <select id="targetSlab">
+          <option value="100" selected>100% Target</option>
+          <option value="105">105% Target</option>
+          <option value="110">110% Target</option>
+        </select>
+      </div>
+      <div class="control-group">
+        <label for="searchInput">Search Salesman</label>
+        <input type="text" id="searchInput" placeholder="Name ya DBSR Code likhein..." />
+      </div>
+      <div class="control-group">
+        <label for="sortSelect">Sort by Achievement</label>
+        <select id="sortSelect">
+          <option value="default">Excel Order (Default)</option>
+          <option value="desc">Highest to Lowest</option>
+          <option value="asc">Lowest to Highest</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Main Retail Salesmen Table -->
+    <div class="card">
+      <div class="card-title">
+        <span>All Salesmen Performance</span>
+        <span class="badge" id="salesmanCount">0 Salesmen</span>
+      </div>
+      <div id="emptyState" class="empty-state">
+        Upar <strong>"Upload Excel (.xlsx / .xls)"</strong> button par click karke apni automated Dashboard sheet upload karein.
+      </div>
+      <div class="table-wrap" id="tableWrap" style="display: none;">
+        <table>
+          <thead>
+            <tr>
+              <th>DBSR Code</th>
+              <th>DBSR Name</th>
+              <th class="num" id="thTarget">Target (100%)</th>
+              <th class="num">Achievement</th>
+              <th class="num">Achievement %</th>
+              <th class="num" id="thBalance">Balance (100%)</th>
+              <th class="num" id="thPerDay">Per Day Req. (100%)</th>
+              <th class="num">Days Left</th>
+            </tr>
+          </thead>
+          <tbody id="salesmenBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Wholesale Salesman Box -->
+    <div id="wholesaleCard" class="card wholesale-box" style="display: none;">
+      <div class="card-title">
+        <span>Wholesale Salesman</span>
+        <span class="badge">Wholesale</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>DBSR Code</th>
+              <th>DBSR Name</th>
+              <th class="num" id="thWsTarget">Target (100%)</th>
+              <th class="num">Achievement</th>
+              <th class="num">Achievement %</th>
+              <th class="num" id="thWsBalance">Balance (100%)</th>
+              <th class="num" id="thWsPerDay">Per Day Req. (100%)</th>
+              <th class="num">Days Left</th>
+            </tr>
+          </thead>
+          <tbody id="wholesaleBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const fileInput = document.getElementById('excelFile');
+    const fileStatus = document.getElementById('fileStatus');
+    const alertBox = document.getElementById('alertBox');
+    const targetSlabSelect = document.getElementById('targetSlab');
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
+
+    let state = {
+      retailSalesmen: [],
+      wholesaleRows: [],
+      retailTotalRow: null
+    };
+
+    fileInput.addEventListener('change', function (e) {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (evt) {
+        try {
+          const data = new Uint8Array(evt.target.result);
+          const workbook = XLSX.read(data, { type: 'array', cellFormula: true });
+
+          const sheetName = workbook.SheetNames.find(
+            name => name.trim().toLowerCase() === 'dashboard'
+          ) || workbook.SheetNames[0];
+
+          const sheet = workbook.Sheets[sheetName];
+          const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: null });
+
+          parseDashboardRows(rows, sheetName, file.name);
+        } catch (err) {
+          showAlert('Excel file read karne mein problem aayi: ' + err.message);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    });
+
+    targetSlabSelect.addEventListener('change', renderAll);
+    searchInput.addEventListener('input', renderAll);
+    sortSelect.addEventListener('change', renderAll);
+
+    function showAlert(message) {
+      alertBox.className = 'alert warning';
+      alertBox.textContent = message;
+    }
+
+    function clearAlert() {
+      alertBox.className = 'alert';
+      alertBox.textContent = '';
+    }
+
+    function toNum(val) {
+      if (val === null || val === undefined || val === '') return null;
+      const n = Number(val);
+      return isNaN(n) ? null : n;
+    }
+
+    function formatNum(val, decimals = 2) {
+      if (val === null || val === undefined || isNaN(val)) return '-';
+      return Number(val).toFixed(decimals);
+    }
+
+    function getPctNumber(val) {
+      if (val === null || val === undefined || isNaN(val)) return null;
+      return val <= 2 ? val * 100 : val;
+    }
+
+    function getBarClass(pctVal) {
+      if (pctVal === null) return 'fill-low';
+      if (pctVal >= 90) return 'fill-good';
+      if (pctVal >= 75) return 'fill-mid';
+      return 'fill-low';
+    }
+
+    function parseDashboardRows(rows, sheetName, fileName) {
+      clearAlert();
+
+      const COL = {
+        code: 5,      // F: DBSR Code
+        name: 6,      // G: DBSR Name
+        t100: 7,      // H: Target 100%
+        t105: 8,      // I: Target 105%
+        t110: 9,      // J: Target 110%
+        ach: 10,      // K: Achievement
+        pct: 11,      // L: Achievement %
+        b100: 12,     // M: Balance 100%
+        b105: 13,     // N: Balance 105%
+        b110: 14,     // O: Balance 110%
+        pdr100: 15,   // P: Per Day Sale Required 100%
+        pdr105: 16,   // Q: Per Day Sale Required 105%
+        pdr110: 17,   // R: Per Day Sale Required 110%
+        daysLeft: 18  // S: Days Left
+      };
+
+      const retailSalesmen = [];
+      const wholesaleRows = [];
+      let retailTotalRow = null;
+      let missingCachedValues = false;
+      let passedTotal = false;
+
+      let startRow = -1;
+      for (let i = 0; i < rows.length; i++) {
+        const cVal = rows[i][COL.code];
+        if (typeof cVal === 'string' && cVal.toLowerCase().includes('dbsr code')) {
+          startRow = i + 1;
+          break;
+        }
+      }
+
+      if (startRow === -1) {
+        showAlert('Sheet "' + sheetName + '" mein "DBSR Code" column nahi mila. Kripya sahi Dashboard sheet wali Excel upload karein.');
+        return;
+      }
+
+      for (let i = startRow; i < rows.length; i++) {
+        const r = rows[i];
+        if (!r) continue;
+
+        const code = r[COL.code] ? String(r[COL.code]).trim() : '';
+        const name = r[COL.name] ? String(r[COL.name]).trim() : '';
+        const t100 = toNum(r[COL.t100]);
+        const t105 = toNum(r[COL.t105]);
+        const t110 = toNum(r[COL.t110]);
+        const ach = toNum(r[COL.ach]);
+        const pct = toNum(r[COL.pct]);
+        const b100 = toNum(r[COL.b100]);
+        const b105 = toNum(r[COL.b105]);
+        const b110 = toNum(r[COL.b110]);
+        const pdr100 = toNum(r[COL.pdr100]);
+        const pdr105 = toNum(r[COL.pdr105]);
+        const pdr110 = toNum(r[COL.pdr110]);
+        const daysLeft = toNum(r[COL.daysLeft]);
+
+        if (code.toLowerCase().includes('dbsr code')) continue;
+
+        if (!code && !name && t100 !== null && ach !== null && !passedTotal) {
+          retailTotalRow = { t100, t105, t110, ach, pct, b100, b105, b110, pdr100, pdr105, pdr110, daysLeft };
+          passedTotal = true;
+          continue;
+        }
+
+        if (!code && !name) continue;
+
+        if (t100 === null || ach === null) {
+          missingCachedValues = true;
+        }
+
+        const record = {
+          code, name,
+          t100, t105, t110,
+          ach, pct,
+          b100, b105, b110,
+          pdr100, pdr105, pdr110,
+          daysLeft
+        };
+
+        if (passedTotal) {
+          wholesaleRows.push(record);
+        } else {
+          retailSalesmen.push(record);
+        }
+      }
+
+      state = { retailSalesmen, wholesaleRows, retailTotalRow };
+      fileStatus.textContent = 'File Loaded: ' + fileName + ' (Sheet: ' + sheetName + ')';
+
+      if (missingCachedValues) {
+        showAlert('Kuch formulas ke cached (saved) numbers khali mile. Kripya Excel file ko ek baar khol kar Save (Ctrl+S) karein aur dobara upload karein.');
+      }
+
+      document.getElementById('controlsSection').style.display = 'grid';
+      document.getElementById('emptyState').style.display = 'none';
+      document.getElementById('tableWrap').style.display = 'block';
+
+      renderAll();
+    }
+
+    function getSlabFields(record, slab) {
+      if (slab === '105') {
+        return { target: record.t105, balance: record.b105, pdr: record.pdr105 };
+      }
+      if (slab === '110') {
+        return { target: record.t110, balance: record.b110, pdr: record.pdr110 };
+      }
+      return { target: record.t100, balance: record.b100, pdr: record.pdr100 };
+    }
+
+    function createRowHtml(s, slab) {
+      const fields = getSlabFields(s, slab);
+      const pctNum = getPctNumber(s.pct);
+      const barWidth = pctNum !== null ? Math.min(Math.max(pctNum, 0), 100) : 0;
+
+      return `
+        <tr>
+          <td class="salesman-code">${s.code || '-'}</td>
+          <td class="salesman-name">${s.name || '-'}</td>
+          <td class="num">${formatNum(fields.target)}</td>
+          <td class="num">${formatNum(s.ach)}</td>
+          <td class="num progress-wrap">
+            <div class="progress-text">${pctNum !== null ? pctNum.toFixed(2) + '%' : '-'}</div>
+            <div class="progress-bar">
+              <div class="progress-fill ${getBarClass(pctNum)}" style="width: ${barWidth}%"></div>
+            </div>
+          </td>
+          <td class="num">${formatNum(fields.balance)}</td>
+          <td class="num">${formatNum(fields.pdr)}</td>
+          <td class="num">${s.daysLeft !== null ? s.daysLeft : '-'}</td>
+        </tr>
+      `;
+    }
+
+    function renderAll() {
+      const slab = targetSlabSelect.value;
+      const query = searchInput.value.trim().toLowerCase();
+      const sortMode = sortSelect.value;
+
+      document.getElementById('thTarget').textContent = `Target (${slab}%)`;
+      document.getElementById('thBalance').textContent = `Balance (${slab}%)`;
+      document.getElementById('thPerDay').textContent = `Per Day Req. (${slab}%)`;
+      document.getElementById('thWsTarget').textContent = `Target (${slab}%)`;
+      document.getElementById('thWsBalance').textContent = `Balance (${slab}%)`;
+      document.getElementById('thWsPerDay').textContent = `Per Day Req. (${slab}%)`;
+
+      let list = state.retailSalesmen.filter(s => {
+        if (!query) return true;
+        return (s.name && s.name.toLowerCase().includes(query)) ||
+               (s.code && s.code.toLowerCase().includes(query));
+      });
+
+      if (sortMode === 'desc') {
+        list = [...list].sort((a, b) => (getPctNumber(b.pct) ?? -9999) - (getPctNumber(a.pct) ?? -9999));
+      } else if (sortMode === 'asc') {
+        list = [...list].sort((a, b) => (getPctNumber(a.pct) ?? 9999) - (getPctNumber(b.pct) ?? 9999));
+      }
+
+      document.getElementById('salesmanCount').textContent = `${list.length} Salesmen`;
+      document.getElementById('salesmenBody').innerHTML = list.map(s => createRowHtml(s, slab)).join('');
+
+      const wholesaleCard = document.getElementById('wholesaleCard');
+      if (state.wholesaleRows.length > 0) {
+        wholesaleCard.style.display = 'block';
+        document.getElementById('wholesaleBody').innerHTML = state.wholesaleRows.map(s => createRowHtml(s, slab)).join('');
+      } else {
+        wholesaleCard.style.display = 'none';
+      }
+    }
+  </script>
+</body>
+</html>
